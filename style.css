@@ -1,0 +1,193 @@
+/* ================= GLOBAL ================= */
+body{
+margin:0;
+font-family:Segoe UI, Helvetica, Arial;
+background:#efeae2;
+}
+
+/* layout utama */
+.chat{
+display:flex;
+height:100vh;
+overflow:hidden;
+}
+
+/* ================= SIDEBAR ================= */
+.sidebar{
+width:190px;
+background:#202c33;
+color:white;
+padding:18px 15px;
+box-shadow:2px 0 8px rgba(0,0,0,0.2);
+}
+
+.sidebar h3{
+margin-top:0;
+font-weight:500;
+font-size:15px;
+}
+
+.sidebar a{
+display:block;
+color:#cbd5e1;
+margin:10px 0;
+text-decoration:none;
+font-size:14px;
+padding:8px;
+border-radius:8px;
+transition:.2s;
+}
+
+.sidebar a:hover{
+background:#2a3942;
+color:white;
+}
+
+/* ================= MAIN ================= */
+.main{
+flex:1;
+display:flex;
+flex-direction:column;
+background:#efeae2;
+}
+
+/* ================= CHAT AREA ================= */
+.messages{
+flex:1;
+padding:20px;
+overflow-y:auto;
+background:#efeae2;
+display:flex;
+flex-direction:column;
+gap:12px;
+}
+
+/* ================= BUBBLE ================= */
+.bubble{
+max-width:60%;
+padding:12px 14px;
+border-radius:14px;
+font-size:14px;
+box-shadow:0 2px 4px rgba(0,0,0,0.08);
+animation:fadeIn .2s ease;
+}
+
+@keyframes fadeIn{
+from{opacity:0;transform:translateY(6px);}
+to{opacity:1;}
+}
+
+/* pesan kita */
+.me{
+align-self:flex-end;
+background:#d9fdd3;
+border-bottom-right-radius:4px;
+}
+
+/* pesan orang */
+.other{
+align-self:flex-start;
+background:white;
+border-bottom-left-radius:4px;
+}
+
+/* ================= INPUT AREA ================= */
+.input-area{
+display:flex;
+padding:15px;
+background:#f0f2f5;
+border-top:1px solid #ddd;
+align-items:center;
+}
+
+textarea{
+flex:1;
+padding:12px;
+border-radius:10px;
+border:1px solid #ccc;
+resize:none;
+font-size:14px;
+height:45px;
+outline:none;
+transition:.2s;
+}
+
+textarea:focus{
+border:1px solid #00a884;
+box-shadow:0 0 0 2px #c8f7ea;
+}
+
+.send-btn{
+width:85px;
+margin-left:10px;
+background:#00a884;
+color:white;
+border:none;
+border-radius:10px;
+font-size:15px;
+cursor:pointer;
+transition:.2s;
+}
+
+.send-btn:hover{
+background:#019874;
+transform:scale(1.05);
+}
+
+/* tombol file */
+.filebtn{
+background:#e4e6eb;
+width:42px;
+height:42px;
+display:flex;
+align-items:center;
+justify-content:center;
+border-radius:50%;
+cursor:pointer;
+font-size:20px;
+transition:.2s;
+margin-left:6px;
+}
+
+.filebtn:hover{
+background:#d8dadf;
+transform:scale(1.1);
+}
+
+/* ================= DARK MODE PREMIUM ================= */
+body.dark{
+background:#0b141a;
+}
+
+.dark .main{
+background:#0b141a !important;
+}
+
+.dark .messages{
+background:#0b141a !important;
+}
+
+.dark .sidebar{
+background:#111b21 !important;
+color:white;
+}
+
+.dark textarea{
+background:#202c33 !important;
+color:white !important;
+border:none;
+}
+
+.dark .input-area{
+background:#202c33 !important;
+}
+
+.dark .other{
+background:#202c33 !important;
+color:white;
+}
+
+.dark .me{
+background:#005c4b !important;
+color:white;
+}
