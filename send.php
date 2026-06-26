@@ -4,59 +4,69 @@ include 'koneksi.php';
 
 if(!isset($_SESSION['user'])) exit;
 
-$sender = $_SESSION['user'];
-$receiver = $_POST['to'] ?? '';
-$msg = $_POST['msg'] ?? '';
-
-if($receiver==""){
-    header("Location: dashboard.php");
-    exit;
+/* ===== FIX #1: CSRF CHECK ===== */
+if(!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']){
+    http_response_code(403);
+    die("Invalid request");
 }
 
-//AES SETUP 
-$key = bin2hex(random_bytes(16)); // 256bit key
-$iv  = "1234567890123456";
+$me  = $_SESSION['user'];
+$to  = $_POST['to']  ?? '';
+$msg = trim($_POST['msg'] ?? '');
 
-// ENCRYPT TEXT 
-$cipher = "";
-if($msg!=""){
-    $cipher = openssl_encrypt($msg,"AES-256-CBC",$key,0,$iv);
+if(empty($to)) exit;
+if(empty($msg) && empty($_FILES['file']['name'])) exit;
+
+/* ===== FIX #2: RANDOM IV PER PESAN ===== */
+$aes_key = bin2hex(random_bytes(16)); // 32 char hex = 128-bit key
+$iv      = substr(bin2hex(random_bytes(8)), 0, 16); // 16 char IV
+
+$plaintext  = $msg;
+$ciphertext = '';
+
+if(!empty($msg)){
+    $ciphertext = openssl_encrypt($msg, "AES-256-CBC", $aes_key, 0, $iv);
 }
 
-/* ================= FILE ENCRYPT ================= */
-$file_name   = null;
-$file_type   = null;
+/* ===== FIX #3: SQL INJECTION → Prepared Statement ===== */
 $file_cipher = null;
+$file_type   = null;
+$file_iv     = null;
 
-if(isset($_FILES['file']) && $_FILES['file']['size'] > 0){
+/* FILE HANDLING */
+if(!empty($_FILES['file']['name']) && $_FILES['file']['error'] === 0){
+    $allowed = ['image/jpeg','image/png','image/gif','image/webp','video/mp4','video/webm'];
+    $ftype   = $_FILES['file']['type'];
 
-    $fname = $_FILES['file']['name'];
-    $tmp   = $_FILES['file']['tmp_name'];
-    $type  = $_FILES['file']['type'];
-    $size  = $_FILES['file']['size'];
-
-    /* limit 20MB biar aman */
-    if($size > 20000000){
-        header("Location: chat.php?to=".$receiver);
-        exit;
+    if(!in_array($ftype, $allowed)){
+        die("File type not allowed");
     }
 
-    $data = file_get_contents($tmp);
+    $maxSize = 10 * 1024 * 1024; // 10MB
+    if($_FILES['file']['size'] > $maxSize){
+        die("File too large");
+    }
 
-    /* encrypt binary file */
-    $file_cipher = openssl_encrypt($data,"AES-256-CBC",$key,0,$iv);
-
-    $file_name = $fname;
-    $file_type = $type;
+    $file_iv     = substr(bin2hex(random_bytes(8)), 0, 16);
+    $fileData    = file_get_contents($_FILES['file']['tmp_name']);
+    $file_cipher = openssl_encrypt($fileData, "AES-256-CBC", $aes_key, 0, $file_iv);
+    $file_type   = $ftype;
 }
 
-/* ================= SIMPAN DB ================= */
-$conn->query("INSERT INTO messages 
-(sender,receiver,plaintext,ciphertext,aes_key,file_name,file_type,file_cipher,is_delivered,is_read,created_at)
-VALUES
-('$sender','$receiver','$msg','$cipher','$key','$file_name','$file_type','$file_cipher',1,0,NOW())");
+/* INSERT dengan prepared statement */
+$stmt = $conn->prepare(
+    "INSERT INTO messages 
+        (sender, receiver, plaintext, aes_key, iv, ciphertext, file_cipher, file_iv, file_type, is_delivered) 
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)"
+);
+$stmt->bind_param(
+    "sssssssss",
+    $me, $to, $plaintext, $aes_key, $iv, $ciphertext,
+    $file_cipher, $file_iv, $file_type
+);
+$stmt->execute();
+$stmt->close();
 
-/* ================= BALIK KE CHAT ================= */
-header("Location: chat.php?to=".$receiver);
+header("Location: chat.php?to=" . urlencode($to));
 exit;
 ?>

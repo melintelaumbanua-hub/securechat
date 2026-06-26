@@ -12,13 +12,26 @@ if(!isset($_GET['to'])){
 
 $to = $_GET['to'];
 
-$conn->query("UPDATE users SET last_seen=NOW(), is_online=1 WHERE username='$me'");
+/* ===== FIX #1: SQL INJECTION → Prepared Statement ===== */
+$stmt = $conn->prepare("UPDATE users SET last_seen=NOW(), is_online=1 WHERE username=?");
+$stmt->bind_param("s", $me);
+$stmt->execute();
+$stmt->close();
 
-$uinfo=$conn->query("SELECT * FROM users WHERE username='$to'")->fetch_assoc();
-$myinfo=$conn->query("SELECT * FROM users WHERE username='$me'")->fetch_assoc();
+$stmt = $conn->prepare("SELECT * FROM users WHERE username=?");
+$stmt->bind_param("s", $to);
+$stmt->execute();
+$uinfo = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+
+$stmt = $conn->prepare("SELECT * FROM users WHERE username=?");
+$stmt->bind_param("s", $me);
+$stmt->execute();
+$myinfo = $stmt->get_result()->fetch_assoc();
+$stmt->close();
 
 $myDisplay = !empty($myinfo['display_name']) ? $myinfo['display_name'] : $me;
-$toDisplay = !empty($uinfo['display_name']) ? $uinfo['display_name'] : $to;
+$toDisplay  = !empty($uinfo['display_name'])  ? $uinfo['display_name']  : $to;
 ?>
 <link rel="stylesheet" href="style.css">
 
@@ -47,10 +60,10 @@ transform:scale(1.1);
 <h3>
 <?php
 if(!empty($myinfo['photo'])){
-echo "<img src='uploads/".$myinfo['photo']."' style='width:30px;height:30px;border-radius:50%;object-fit:cover;margin-right:6px;vertical-align:middle'>";
+    echo "<img src='uploads/".htmlspecialchars($myinfo['photo'])."' style='width:30px;height:30px;border-radius:50%;object-fit:cover;margin-right:6px;vertical-align:middle'>";
 }
 ?>
-👤 <?=$myDisplay?>
+👤 <?= htmlspecialchars($myDisplay) ?>
 </h3>
 
 <a href="settings.php">⚙ Settings</a>
@@ -67,15 +80,15 @@ echo "<img src='uploads/".$myinfo['photo']."' style='width:30px;height:30px;bord
 <div style="width:40px;height:40px;border-radius:50%;background:#ccc;display:flex;align-items:center;justify-content:center;font-weight:bold;overflow:hidden;">
 <?php
 if(!empty($uinfo['photo'])){
-echo "<img src='uploads/".$uinfo['photo']."' style='width:40px;height:40px;border-radius:50%;object-fit:cover'>";
+    echo "<img src='uploads/".htmlspecialchars($uinfo['photo'])."' style='width:40px;height:40px;border-radius:50%;object-fit:cover'>";
 }else{
-echo strtoupper(substr($toDisplay,0,1));
+    echo htmlspecialchars(strtoupper(substr($toDisplay,0,1)));
 }
 ?>
 </div>
 
 <div>
-<div style="font-weight:600;font-size:16px;"><?=$toDisplay?></div>
+<div style="font-weight:600;font-size:16px;"><?= htmlspecialchars($toDisplay) ?></div>
 <div id="typing" style="font-size:12px;color:#4caf50;"></div>
 </div>
 </div>
@@ -106,7 +119,9 @@ echo strtoupper(substr($toDisplay,0,1));
 <!-- INPUT -->
 <div class="input-area">
 <form method="post" action="send.php" enctype="multipart/form-data" style="display:flex;width:100%;gap:10px;" onsubmit="sendMsg(event)">
-<input type="hidden" name="to" value="<?=$to?>">
+<!-- FIX #2: CSRF TOKEN -->
+<input type="hidden" name="csrf_token" value="<?= $_SESSION['csrf_token'] = bin2hex(random_bytes(32)) ?>">
+<input type="hidden" name="to" value="<?= htmlspecialchars($to) ?>">
 <textarea id="msgbox" name="msg" placeholder="Ketik pesan..."></textarea>
 <label for="fileInput" class="filebtn">📎</label>
 <input type="file" id="fileInput" name="file" accept="image/*,video/*" hidden>
@@ -121,11 +136,10 @@ echo strtoupper(substr($toDisplay,0,1));
 
 let chatInterval;
 
-/* ===== TOGGLE DETAIL (FIXED) ===== */
+/* ===== TOGGLE DETAIL ===== */
 function toggle(id){
 let el=document.getElementById(id);
 if(!el) return;
-
 if(el.style.display==="none" || el.style.display===""){
 el.style.display="block";
 clearInterval(chatInterval);
@@ -135,14 +149,12 @@ startChat();
 }
 }
 
-/* ===== LOAD CHAT (SAFE REFRESH) ===== */
+/* ===== LOAD CHAT ===== */
 function loadChat(){
-
-// jangan refresh kalau detail lagi terbuka
 let opened=document.querySelector("[id^='c'][style*='block']");
 if(opened) return;
 
-fetch("load_chat.php?to=<?=$to?>")
+fetch("load_chat.php?to=<?= urlencode($to) ?>")
 .then(r=>r.text())
 .then(d=>{
 let box=document.getElementById("chatbox");
@@ -162,7 +174,6 @@ loadChat();
 document.getElementById("fileInput").addEventListener("change", function(e){
 const file = e.target.files[0];
 if(!file) return;
-
 if(file.type.startsWith("image/")){
 const reader = new FileReader();
 reader.onload = function(event){
@@ -205,13 +216,9 @@ i=(i+1)%enc.length;
 /* DARK MODE */
 function toggleDark(){
 document.body.classList.toggle("dark");
-if(document.body.classList.contains("dark")){
-localStorage.setItem("darkmode","1");
-}else{
-localStorage.removeItem("darkmode");
+localStorage.setItem("darkmode", document.body.classList.contains("dark") ? "1" : "");
 }
-}
-if(localStorage.getItem("darkmode")){
+if(localStorage.getItem("darkmode")==="1"){
 document.body.classList.add("dark");
 }
 
